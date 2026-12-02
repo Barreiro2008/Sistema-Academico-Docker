@@ -129,14 +129,36 @@ function obtenerNombreRelacion(nombreRecurso, idValor) {
   return String(registro.id);
 }
 
+// Iconos SVG uniformes por recurso
+const ICONOS_RECURSOS = {
+  programas:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
+  aprendices:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  instructores:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+  cursos:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="4" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="18" x2="12" y2="20"/></svg>',
+  matriculas:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  calificaciones:
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>',
+};
+
 // Construye los botones del menú lateral con los 6 recursos
 function renderizarMenu() {
   menuRecursos.innerHTML = Object.entries(RECURSOS)
     .map(([clave, config]) => {
       const activo = clave === recursoActivo ? 'active' : '';
+      const icono = ICONOS_RECURSOS[clave] || '';
+      const total = (cacheRecursos[clave] || []).length;
       return `
         <button type="button" class="nav-btn ${activo}" data-recurso="${clave}">
-          <span>${escaparHTML(config.titulo)}</span>
+          <span class="nav-btn-label">
+            ${icono}
+            <span>${escaparHTML(config.titulo)}</span>
+          </span>
+          <span class="nav-count">${total}</span>
         </button>
       `;
     })
@@ -164,7 +186,7 @@ async function cargarTodosLosRecursos() {
   if (errores.length === nombres.length) {
     apiEstadoTexto.textContent = 'Sin conexión con la API';
     mostrarMensaje(
-      'No se pudo conectar con la API. Verifica que json-server esté ejecutándose en el puerto 3000.',
+      'No se pudo conectar con la API. Verifica que el backend esté ejecutándose en el puerto 3000.',
       'error'
     );
   } else if (errores.length > 0) {
@@ -173,6 +195,8 @@ async function cargarTodosLosRecursos() {
   } else {
     apiEstadoTexto.textContent = 'API conectada';
   }
+
+  renderizarMenu();
 }
 
 // Renderiza la cabecera y las filas de la tabla del recurso activo
@@ -182,7 +206,7 @@ function renderizarTabla() {
   const filtro = normalizarTexto(busquedaTabla.value);
 
   // Actualizar textos del encabezado
-  recursoEtiqueta.textContent = 'Recurso activo';
+  recursoEtiqueta.textContent = config.titulo;
   recursoTitulo.textContent = config.titulo;
   recursoDescripcion.textContent = config.descripcion;
   btnNuevo.textContent = `+ Nuevo ${config.singular.toLowerCase()}`;
@@ -496,10 +520,37 @@ formularioRecurso.addEventListener('submit', async (evento) => {
   }
 });
 
+// Control del menú lateral en dispositivos móviles
+const sidebar = document.getElementById('sidebar');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+const btnAbrirMenu = document.getElementById('btn-abrir-menu');
+const btnCerrarMenu = document.getElementById('btn-cerrar-menu');
+
+function alternarMenuMovil(abrir) {
+  if (!sidebar || !sidebarBackdrop) return;
+  sidebar.classList.toggle('open', abrir);
+  sidebarBackdrop.hidden = !abrir;
+  if (btnAbrirMenu) {
+    btnAbrirMenu.setAttribute('aria-expanded', String(abrir));
+  }
+}
+
+if (btnAbrirMenu) {
+  btnAbrirMenu.addEventListener('click', () => alternarMenuMovil(true));
+}
+if (btnCerrarMenu) {
+  btnCerrarMenu.addEventListener('click', () => alternarMenuMovil(false));
+}
+if (sidebarBackdrop) {
+  sidebarBackdrop.addEventListener('click', () => alternarMenuMovil(false));
+}
+
 // Cambia de recurso al hacer clic en el menú
 menuRecursos.addEventListener('click', async (evento) => {
   const boton = evento.target.closest('button[data-recurso]');
   if (!boton) return;
+
+  alternarMenuMovil(false);
 
   const nuevoRecurso = boton.dataset.recurso;
   if (nuevoRecurso === recursoActivo) return;
@@ -562,8 +613,9 @@ modalOverlay.addEventListener('click', (evento) => {
 });
 
 document.addEventListener('keydown', (evento) => {
-  if (evento.key === 'Escape' && !modalOverlay.hidden) {
-    cerrarModal();
+  if (evento.key === 'Escape') {
+    if (!modalOverlay.hidden) cerrarModal();
+    alternarMenuMovil(false);
   }
 });
 
