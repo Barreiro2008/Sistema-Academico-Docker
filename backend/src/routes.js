@@ -4,6 +4,45 @@ const { sanitizeAndValidate, getAllowedQueryFilters } = require('./validators');
 
 const router = express.Router();
 
+const FOREIGN_KEY_RULES = {
+  cursos: [{ field: 'instructorId', collection: 'instructores', label: 'instructor' }],
+  matriculas: [
+    { field: 'aprendizId', collection: 'aprendices', label: 'aprendiz' },
+    { field: 'cursoId', collection: 'cursos', label: 'curso' },
+  ],
+  calificaciones: [{ field: 'matriculaId', collection: 'matriculas', label: 'matrícula' }],
+};
+
+const DEPENDENT_RULES = {
+  instructores: [{ collection: 'cursos', field: 'instructorId', label: 'cursos' }],
+  aprendices: [{ collection: 'matriculas', field: 'aprendizId', label: 'matrículas' }],
+  cursos: [{ collection: 'matriculas', field: 'cursoId', label: 'matrículas' }],
+  matriculas: [{ collection: 'calificaciones', field: 'matriculaId', label: 'calificaciones' }],
+};
+
+function validateReferences(db, recurso, data) {
+  const rules = FOREIGN_KEY_RULES[recurso] || [];
+  for (const { field, collection, label } of rules) {
+    if (data[field] === undefined) continue;
+    const exists = db[collection].some((entry) => String(entry.id) === String(data[field]));
+    if (!exists) {
+      return `El ${label} referenciado (${field}=${data[field]}) no existe.`;
+    }
+  }
+  return null;
+}
+
+function findDependentError(db, recurso, id) {
+  const rules = DEPENDENT_RULES[recurso] || [];
+  for (const { collection, field, label } of rules) {
+    const inUse = db[collection].some((entry) => String(entry[field]) === String(id));
+    if (inUse) {
+      return `No se puede eliminar porque tiene ${label} asociados.`;
+    }
+  }
+  return null;
+}
+
 // Middleware para validar que el recurso exista en message.json
 router.param('recurso', (req, res, next, recurso) => {
   if (!isValidResource(recurso)) {
@@ -78,6 +117,11 @@ router.post('/:recurso', async (req, res, next) => {
         }
       }
 
+      const refError = validateReferences(db, req.params.recurso, validation.data);
+      if (refError) {
+        return { commit: false, status: 400, body: { error: refError } };
+      }
+
       const newItem = {
         id: generateId(),
         ...validation.data,
@@ -127,6 +171,11 @@ router.patch('/:recurso/:id', async (req, res, next) => {
             },
           };
         }
+      }
+
+      const refError = validateReferences(db, req.params.recurso, validation.data);
+      if (refError) {
+        return { commit: false, status: 400, body: { error: refError } };
       }
 
       const updated = {
@@ -181,6 +230,11 @@ router.put('/:recurso/:id', async (req, res, next) => {
         }
       }
 
+      const refError = validateReferences(db, req.params.recurso, validation.data);
+      if (refError) {
+        return { commit: false, status: 400, body: { error: refError } };
+      }
+
       const replaced = {
         id: list[index].id,
         ...validation.data,
@@ -204,6 +258,11 @@ router.delete('/:recurso/:id', async (req, res, next) => {
 
       if (index === -1) {
         return { commit: false, status: 404, body: { error: 'Registro no encontrado.' } };
+      }
+
+      const depError = findDependentError(db, req.params.recurso, req.params.id);
+      if (depError) {
+        return { commit: false, status: 409, body: { error: depError } };
       }
 
       const [deleted] = list.splice(index, 1);

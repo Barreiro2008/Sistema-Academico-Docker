@@ -60,6 +60,9 @@ app.use((_req, res) => {
 });
 
 app.use((err, _req, res, _next) => {
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    return res.status(413).json({ error: 'El cuerpo de la petición excede el límite permitido (100kb).' });
+  }
   if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
     return res.status(400).json({ error: 'JSON malformado en el cuerpo de la petición.' });
   }
