@@ -6,26 +6,26 @@ Aplicación web para la gestión académica de **Programas**, **Aprendices**, **
 
 ```text
 .
-├── frontend/               # Interfaz web estática servida con Nginx
-│   ├── css/styles.css      # Hoja de estilos minimalista y responsive
+├── frontend/
+│   ├── css/styles.css
 │   ├── js/
-│   │   ├── config.js       # Definición de los 6 recursos y configuración de API_BASE
-│   │   ├── api.js          # Cliente HTTP (GET, POST, PATCH, DELETE) y seguimiento de códigos HTTP
-│   │   └── main.js         # Lógica de UI, validaciones, tablas y modales
+│   │   ├── config.js
+│   │   ├── api.js
+│   │   └── main.js
 │   ├── index.html
-│   ├── nginx.conf          # Proxy inverso de /api/ hacia el backend y cabeceras de seguridad
+│   ├── nginx.conf
 │   └── Dockerfile
-├── backend/                # API REST con Node.js y Express
+├── backend/
 │   ├── src/
-│   │   ├── db.js           # Lectura y escritura serializada sobre message.json
-│   │   ├── validators.js   # Validación estricta de esquemas y tipos por recurso
-│   │   ├── routes.js       # Rutas CRUD (/api/:recurso)
-│   │   └── server.js       # Servidor Express, logs de peticiones y /health
+│   │   ├── db.js
+│   │   ├── validators.js
+│   │   ├── routes.js
+│   │   └── server.js
 │   ├── package.json
 │   └── Dockerfile
 ├── database/
-│   └── message.json        # Base de datos JSON persistente
-├── docs/screenshots/       # Capturas de evidencia de funcionamiento
+│   └── message.json
+├── docs/screenshots/
 └── docker-compose.yml
 ```
 
@@ -33,23 +33,13 @@ Aplicación web para la gestión académica de **Programas**, **Aprendices**, **
 
 ```bash
 docker compose up --build -d
+docker compose logs -f backend
+docker compose down
 ```
 
 - **Frontend**: http://localhost:8080
 - **Backend API**: http://localhost:3000/api
 - **Healthcheck**: http://localhost:3000/health
-
-Para monitorear en consola cada solicitud entrante al servidor:
-
-```bash
-docker compose logs -f backend
-```
-
-Para detener los contenedores:
-
-```bash
-docker compose down
-```
 
 ## Endpoints disponibles
 
@@ -64,19 +54,19 @@ Recursos válidos en `database/message.json`: `programas`, `aprendices`, `instru
 
 ## Evidencia de funcionamiento
 
-### 1. Gestión de Aprendices (GET, validación de documento único, PATCH de estado y DELETE)
+### 1. Gestión de Aprendices
 ![Gestión de Aprendices](./docs/screenshots/01-aprendices.png)
 
-### 2. Historial de Calificaciones (resaltado visual de notas inferiores a 3.0)
+### 2. Historial de Calificaciones (notas inferiores a 3.0)
 ![Historial de Calificaciones](./docs/screenshots/02-calificaciones.png)
 
-### 3. Prueba controlada de error 404 Not Found
+### 3. Prueba controlada 404 Not Found
 ![Prueba controlada 404 Not Found](./docs/screenshots/03-prueba-404.png)
 
 ### 4. Diseño Responsive (vista móvil)
 ![Vista móvil responsive](./docs/screenshots/04-movil-responsive.png)
 
-### 5. Logs de actividad en la consola del servidor (`backend`)
+### 5. Logs del servidor (`backend`)
 ```text
 [2026-12-02T20:22:47.835Z] GET /api/aprendices -> 200 (12ms)
 [2026-12-02T20:22:47.934Z] GET /api/calificaciones -> 304 (7ms)
