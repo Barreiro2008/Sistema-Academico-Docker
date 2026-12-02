@@ -47,6 +47,30 @@
       "nivel": "Técnico",
       "duracion": 12,
       "estado": true
+    },
+    {
+      "id": "hGQT80jh",
+      "nombre": "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+      "codigo": "004",
+      "nivel": "Técnico",
+      "duracion": 5,
+      "estado": true
+    },
+    {
+      "id": "F-yOVQ6W",
+      "nombre": "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+      "codigo": "006",
+      "nivel": "Tecnólogo",
+      "duracion": 2,
+      "estado": true
+    },
+    {
+      "id": "WWrxiakU",
+      "nombre": "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+      "codigo": "009",
+      "nivel": "Tecnólogo",
+      "duracion": 22,
+      "estado": true
     }
   ],
   "aprendices": [
