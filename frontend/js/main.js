@@ -492,8 +492,8 @@ function validarYConstruirPayload() {
         return { error: 'La nota debe estar entre 0 y 5.' };
       }
 
-      if ((campo.nombre === 'duracion' || campo.nombre === 'horas') && numero <= 0) {
-        return { error: `El campo "${campo.etiqueta}" debe ser mayor a 0.` };
+      if ((campo.nombre === 'duracion' || campo.nombre === 'horas') && (numero <= 0 || !Number.isInteger(numero))) {
+        return { error: `El campo "${campo.etiqueta}" debe ser un número entero mayor a 0.` };
       }
 
       payload[campo.nombre] = numero;

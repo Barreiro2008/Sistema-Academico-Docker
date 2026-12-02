@@ -63,6 +63,18 @@ router.post('/:recurso', async (req, res, next) => {
     }
 
     const db = await readDb();
+
+    if (req.params.recurso === 'aprendices') {
+      const duplicado = db.aprendices.some(
+        (entry) => String(entry.documento).trim() === String(validation.data.documento).trim()
+      );
+      if (duplicado) {
+        return res.status(409).json({
+          error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
+        });
+      }
+    }
+
     const newItem = {
       id: generateId(),
       ...validation.data,
@@ -94,6 +106,19 @@ router.patch('/:recurso/:id', async (req, res, next) => {
 
     if (index === -1) {
       return res.status(404).json({ error: 'Registro no encontrado.' });
+    }
+
+    if (req.params.recurso === 'aprendices' && validation.data.documento !== undefined) {
+      const duplicado = list.some(
+        (entry) =>
+          String(entry.documento).trim() === String(validation.data.documento).trim() &&
+          String(entry.id) !== String(req.params.id)
+      );
+      if (duplicado) {
+        return res.status(409).json({
+          error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
+        });
+      }
     }
 
     const updated = {
@@ -128,6 +153,19 @@ router.put('/:recurso/:id', async (req, res, next) => {
 
     if (index === -1) {
       return res.status(404).json({ error: 'Registro no encontrado.' });
+    }
+
+    if (req.params.recurso === 'aprendices') {
+      const duplicado = list.some(
+        (entry) =>
+          String(entry.documento).trim() === String(validation.data.documento).trim() &&
+          String(entry.id) !== String(req.params.id)
+      );
+      if (duplicado) {
+        return res.status(409).json({
+          error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
+        });
+      }
     }
 
     const replaced = {

@@ -1,4 +1,6 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const CONTROL_CHAR_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'id']);
 
 const SCHEMAS = {
@@ -8,7 +10,7 @@ const SCHEMAS = {
       nombre: { type: 'string', maxLength: 150 },
       codigo: { type: 'string', maxLength: 50 },
       nivel: { type: 'string', maxLength: 80 },
-      duracion: { type: 'number', min: 1, max: 120 },
+      duracion: { type: 'number', integer: true, min: 1, max: 120 },
       estado: { type: 'booleanOrStatus' },
     },
   },
@@ -20,7 +22,7 @@ const SCHEMAS = {
       apellidos: { type: 'string', maxLength: 100 },
       correo: { type: 'email', maxLength: 150 },
       telefono: { type: 'string', maxLength: 30, optional: true },
-      fechaNacimiento: { type: 'string', maxLength: 20, optional: true },
+      fechaNacimiento: { type: 'date', optional: true },
       ciudad: { type: 'string', maxLength: 80, optional: true },
       estado: { type: 'booleanOrStatus' },
     },
@@ -41,7 +43,7 @@ const SCHEMAS = {
     fields: {
       nombre: { type: 'string', maxLength: 150 },
       descripcion: { type: 'string', maxLength: 500 },
-      horas: { type: 'number', min: 1, max: 2000 },
+      horas: { type: 'number', integer: true, min: 1, max: 2000 },
       instructorId: { type: 'idRef' },
       estado: { type: 'booleanOrStatus' },
     },
@@ -51,7 +53,7 @@ const SCHEMAS = {
     fields: {
       aprendizId: { type: 'idRef' },
       cursoId: { type: 'idRef' },
-      fechaMatricula: { type: 'string', maxLength: 20 },
+      fechaMatricula: { type: 'date' },
       estado: { type: 'booleanOrStatus' },
     },
   },
@@ -61,15 +63,29 @@ const SCHEMAS = {
       matriculaId: { type: 'idRef' },
       nota: { type: 'number', min: 0, max: 5 },
       observacion: { type: 'string', maxLength: 500, optional: true },
-      fecha: { type: 'string', maxLength: 20 },
+      fecha: { type: 'date' },
     },
   },
 };
+
+function hasControlChars(str) {
+  return CONTROL_CHAR_REGEX.test(str);
+}
+
+function isValidIsoDate(str) {
+  if (!DATE_REGEX.test(str)) return false;
+  const parsed = new Date(`${str}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(str);
+}
 
 function validateFieldValue(name, value, rule) {
   if (value === undefined || value === null || value === '') {
     if (rule.optional) return { ok: true, value: '' };
     return { ok: false, error: `El campo '${name}' no puede estar vacío.` };
+  }
+
+  if (typeof value === 'string' && hasControlChars(value)) {
+    return { ok: false, error: `El campo '${name}' contiene caracteres de control no permitidos.` };
   }
 
   switch (rule.type) {
@@ -80,6 +96,13 @@ function validateFieldValue(name, value, rule) {
       }
       if (str.length > rule.maxLength) {
         return { ok: false, error: `El campo '${name}' excede ${rule.maxLength} caracteres.` };
+      }
+      return { ok: true, value: str };
+    }
+    case 'date': {
+      const str = String(value).trim();
+      if (!isValidIsoDate(str)) {
+        return { ok: false, error: `El campo '${name}' debe tener formato de fecha válido (AAAA-MM-DD).` };
       }
       return { ok: true, value: str };
     }
@@ -94,6 +117,9 @@ function validateFieldValue(name, value, rule) {
       const num = Number(value);
       if (Number.isNaN(num) || !Number.isFinite(num)) {
         return { ok: false, error: `El campo '${name}' debe ser un número válido.` };
+      }
+      if (rule.integer && !Number.isInteger(num)) {
+        return { ok: false, error: `El campo '${name}' debe ser un número entero.` };
       }
       if (rule.min !== undefined && num < rule.min) {
         return { ok: false, error: `El campo '${name}' debe ser mayor o igual a ${rule.min}.` };
