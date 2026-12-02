@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Directorio de Programas</title>
+  <title>Sistema Académico — Gestión CRUD</title>
+  <!-- Fuente principal -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -13,145 +14,134 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <header class="header">
-    <div class="container header-inner">
-      <div class="header-copy">
-        <span class="header-eyebrow">Panel Académico</span>
-        <h1>Directorio de Programas</h1>
-        <p>Administra, consulta y actualiza la oferta de programas desde tu API local.</p>
+  <div class="app-shell">
+    <!-- Menú lateral / superior para cambiar entre los 6 recursos -->
+    <aside class="sidebar" aria-label="Menú de recursos">
+      <div class="brand">
+        <span class="brand-badge">Panel Académico</span>
+        <h1>Gestión Integral</h1>
+        <p>Administración conectada a API REST y message.json</p>
       </div>
-      <div class="header-pill" aria-hidden="true">
-        <span class="pulse-dot"></span>
-        <span>Conectado al servicio</span>
+
+      <nav id="menu-recursos" class="nav-menu" aria-label="Recursos disponibles">
+        <!-- Los botones del menú se generan dinámicamente desde js/main.js -->
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="api-estado-texto">API configurada</span>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <main class="container layout">
-    <!-- FILTROS Y LISTADO (IZQUIERDA) -->
-    <section class="content" aria-label="Listado de programas">
-      <!-- BARRA DE FILTROS -->
-      <div class="card filters-card">
-        <div class="filters-grid">
-          <div class="field">
-            <label for="filtro-busqueda">Buscar programa</label>
-            <input
-              type="search"
-              id="filtro-busqueda"
-              placeholder="Escribe nombre o código..."
-            />
-          </div>
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <!-- Encabezado de la sección activa -->
+      <header class="page-header">
+        <div>
+          <span id="recurso-etiqueta" class="eyebrow">Recurso</span>
+          <h2 id="recurso-titulo">Programas</h2>
+          <p id="recurso-descripcion" class="subtitle">
+            Consulta, crea, edita y elimina registros.
+          </p>
+        </div>
 
-          <div class="field">
-            <label for="filtro-nivel">Nivel</label>
-            <select id="filtro-nivel">
-              <option value="">Todos los niveles</option>
-              <option value="Técnico">Técnico</option>
-              <option value="Tecnólogo">Tecnólogo</option>
-              <option value="Especialización">Especialización</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="filtro-estado">Estado</label>
-            <select id="filtro-estado">
-              <option value="">Todos</option>
-              <option value="true">Activos</option>
-              <option value="false">Inactivos</option>
-            </select>
-          </div>
-
-          <button type="button" id="btn-limpiar-filtros" class="btn btn-ghost">
-            Restablecer
+        <div class="header-actions">
+          <button type="button" id="btn-nuevo" class="btn btn-primary">
+            + Nuevo registro
           </button>
         </div>
+      </header>
 
-        <div class="results-bar">
-          <span id="contador-resultados">Cargando programas...</span>
-        </div>
-      </div>
-
-      <!-- NOTIFICACIONES -->
-      <div id="alerta" class="alert" role="status" aria-live="polite" hidden></div>
-
-      <!-- LISTA DE PROGRAMAS -->
-      <div id="lista-programas" class="cards-grid"></div>
-    </section>
-
-    <!-- FORMULARIO (DERECHA) -->
-    <aside class="card form-card" aria-labelledby="titulo-formulario">
-      <div class="form-card-header">
-        <span class="form-tag">Registro</span>
-        <h2 id="titulo-formulario">Nuevo programa</h2>
-      </div>
-
-      <form id="programa-form" class="form" autocomplete="off">
-        <input type="hidden" id="programa-id" />
-
-        <div class="field">
-          <label for="nombre">Nombre del programa *</label>
+      <!-- Barra de búsqueda rápida y contador -->
+      <section class="toolbar card" aria-label="Herramientas de tabla">
+        <div class="search-box">
+          <label for="busqueda-tabla" class="sr-only">Buscar en la tabla</label>
           <input
-            type="text"
-            id="nombre"
-            name="nombre"
-            placeholder="Ej. Análisis y Desarrollo de Software"
-            required
+            type="search"
+            id="busqueda-tabla"
+            placeholder="Buscar en los registros visibles..."
           />
         </div>
-
-        <div class="field">
-          <label for="codigo">Código *</label>
-          <input
-            type="text"
-            id="codigo"
-            name="codigo"
-            placeholder="Ej. ADSO"
-            required
-          />
-        </div>
-
-        <div class="field-row">
-          <div class="field">
-            <label for="nivel">Nivel *</label>
-            <select id="nivel" name="nivel" required>
-              <option value="">Selecciona...</option>
-              <option value="Técnico">Técnico</option>
-              <option value="Tecnólogo">Tecnólogo</option>
-              <option value="Especialización">Especialización</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="duracion">Duración (meses) *</label>
-            <input
-              type="number"
-              id="duracion"
-              name="duracion"
-              min="1"
-              max="60"
-              placeholder="24"
-              required
-            />
-          </div>
-        </div>
-
-        <label class="checkbox">
-          <input type="checkbox" id="estado" name="estado" checked />
-          <span>Programa activo</span>
-        </label>
-
-        <div class="form-actions">
-          <button type="submit" id="btn-guardar" class="btn btn-primary">
-            Guardar programa
+        <div class="toolbar-info">
+          <span id="contador-registros" class="counter-pill">0 registros</span>
+          <button type="button" id="btn-recargar" class="btn btn-ghost btn-sm">
+            Recargar
           </button>
-          <button type="button" id="btn-cancelar" class="btn btn-secondary" hidden>
-            Cancelar edición
+        </div>
+      </section>
+
+      <!-- Mensajes de éxito o error -->
+      <div id="mensaje-alerta" class="alert" role="status" aria-live="polite" hidden></div>
+
+      <!-- Tabla de registros -->
+      <section class="card table-card" aria-label="Listado de registros">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead id="tabla-cabecera">
+              <!-- Columnas dinámicas -->
+            </thead>
+            <tbody id="tabla-cuerpo">
+              <!-- Filas dinámicas -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ventana modal compartida para Crear y Editar -->
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-titulo"
+    >
+      <div class="modal-header">
+        <div>
+          <span id="modal-subtitulo" class="modal-tag">Registro</span>
+          <h3 id="modal-titulo">Nuevo registro</h3>
+        </div>
+        <button
+          type="button"
+          id="btn-cerrar-modal"
+          class="btn-icon"
+          aria-label="Cerrar ventana"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form id="formulario-recurso" class="modal-form" novalidate>
+        <!-- Alerta de validación dentro del modal -->
+        <div id="modal-error" class="alert error" role="alert" hidden></div>
+
+        <!-- Campos generados dinámicamente según el recurso activo -->
+        <div id="campos-formulario" class="form-fields"></div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancelar-modal" class="btn btn-secondary">
+            Cancelar
+          </button>
+          <button type="submit" id="btn-guardar-modal" class="btn btn-primary">
+            Guardar
           </button>
         </div>
       </form>
-    </aside>
-  </main>
+    </div>
+  </div>
 
-  <script src="./js/app.js"></script>
+  <!-- Datalist auxiliar para sugerencias de nivel en programas -->
+  <datalist id="niveles-sugeridos">
+    <option value="Técnico"></option>
+    <option value="Tecnólogo"></option>
+    <option value="Especialización"></option>
+    <option value="Curso Corto"></option>
+  </datalist>
+
+  <!-- Scripts en orden: configuración, capa API y lógica principal -->
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/main.js"></script>
 </body>
 </html>

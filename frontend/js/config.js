@@ -1,14 +1,12 @@
 /**
  * Configuración general de la aplicación y definición de los 6 recursos.
- * Detecta automáticamente si se accede mediante proxy/túnel (/api) o directo a localhost:3000.
+ * Usa /api a través de Nginx en Docker, o http://localhost:3000/api en desarrollo local directo.
  */
 const API_BASE =
-  window.location.port === '3000'
-    ? ''
-    : window.location.protocol === 'file:' ||
-        (window.location.port && window.location.port !== '8080')
-      ? 'http://localhost:3000'
-      : '/api';
+  window.location.protocol === 'file:' ||
+  ['5500', '5501', '5173'].includes(window.location.port)
+    ? 'http://localhost:3000/api'
+    : '/api';
 
 // Definición de los 6 recursos, sus columnas en tabla y campos del formulario modal
 const RECURSOS = {

@@ -1,0 +1,13 @@
+{
+  "name": "sistema-academico-backend",
+  "version": "1.0.0",
+  "description": "Backend REST API para el Sistema Académico conectado a database/message.json",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}
