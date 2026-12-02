@@ -1,5 +1,5 @@
 const express = require('express');
-const { isValidResource, readDb, writeDb, generateId } = require('./db');
+const { isValidResource, readDb, mutateDb, generateId } = require('./db');
 const { sanitizeAndValidate, getAllowedQueryFilters } = require('./validators');
 
 const router = express.Router();
@@ -62,27 +62,31 @@ router.post('/:recurso', async (req, res, next) => {
       return res.status(400).json({ error: validation.error });
     }
 
-    const db = await readDb();
-
-    if (req.params.recurso === 'aprendices') {
-      const duplicado = db.aprendices.some(
-        (entry) => String(entry.documento).trim() === String(validation.data.documento).trim()
-      );
-      if (duplicado) {
-        return res.status(409).json({
-          error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
-        });
+    const outcome = await mutateDb((db) => {
+      if (req.params.recurso === 'aprendices') {
+        const duplicado = db.aprendices.some(
+          (entry) => String(entry.documento).trim() === String(validation.data.documento).trim()
+        );
+        if (duplicado) {
+          return {
+            commit: false,
+            status: 409,
+            body: {
+              error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
+            },
+          };
+        }
       }
-    }
 
-    const newItem = {
-      id: generateId(),
-      ...validation.data,
-    };
+      const newItem = {
+        id: generateId(),
+        ...validation.data,
+      };
+      db[req.params.recurso].push(newItem);
+      return { commit: true, status: 201, body: newItem };
+    });
 
-    db[req.params.recurso].push(newItem);
-    await writeDb(db);
-    return res.status(201).json(newItem);
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     return next(err);
   }
@@ -100,36 +104,41 @@ router.patch('/:recurso/:id', async (req, res, next) => {
       return res.status(400).json({ error: validation.error });
     }
 
-    const db = await readDb();
-    const list = db[req.params.recurso];
-    const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
+    const outcome = await mutateDb((db) => {
+      const list = db[req.params.recurso];
+      const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
 
-    if (index === -1) {
-      return res.status(404).json({ error: 'Registro no encontrado.' });
-    }
-
-    if (req.params.recurso === 'aprendices' && validation.data.documento !== undefined) {
-      const duplicado = list.some(
-        (entry) =>
-          String(entry.documento).trim() === String(validation.data.documento).trim() &&
-          String(entry.id) !== String(req.params.id)
-      );
-      if (duplicado) {
-        return res.status(409).json({
-          error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
-        });
+      if (index === -1) {
+        return { commit: false, status: 404, body: { error: 'Registro no encontrado.' } };
       }
-    }
 
-    const updated = {
-      ...list[index],
-      ...validation.data,
-      id: list[index].id,
-    };
+      if (req.params.recurso === 'aprendices' && validation.data.documento !== undefined) {
+        const duplicado = list.some(
+          (entry) =>
+            String(entry.documento).trim() === String(validation.data.documento).trim() &&
+            String(entry.id) !== String(req.params.id)
+        );
+        if (duplicado) {
+          return {
+            commit: false,
+            status: 409,
+            body: {
+              error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
+            },
+          };
+        }
+      }
 
-    list[index] = updated;
-    await writeDb(db);
-    return res.json(updated);
+      const updated = {
+        ...list[index],
+        ...validation.data,
+        id: list[index].id,
+      };
+      list[index] = updated;
+      return { commit: true, status: 200, body: updated };
+    });
+
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     return next(err);
   }
@@ -147,35 +156,40 @@ router.put('/:recurso/:id', async (req, res, next) => {
       return res.status(400).json({ error: validation.error });
     }
 
-    const db = await readDb();
-    const list = db[req.params.recurso];
-    const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
+    const outcome = await mutateDb((db) => {
+      const list = db[req.params.recurso];
+      const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
 
-    if (index === -1) {
-      return res.status(404).json({ error: 'Registro no encontrado.' });
-    }
-
-    if (req.params.recurso === 'aprendices') {
-      const duplicado = list.some(
-        (entry) =>
-          String(entry.documento).trim() === String(validation.data.documento).trim() &&
-          String(entry.id) !== String(req.params.id)
-      );
-      if (duplicado) {
-        return res.status(409).json({
-          error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
-        });
+      if (index === -1) {
+        return { commit: false, status: 404, body: { error: 'Registro no encontrado.' } };
       }
-    }
 
-    const replaced = {
-      id: list[index].id,
-      ...validation.data,
-    };
+      if (req.params.recurso === 'aprendices') {
+        const duplicado = list.some(
+          (entry) =>
+            String(entry.documento).trim() === String(validation.data.documento).trim() &&
+            String(entry.id) !== String(req.params.id)
+        );
+        if (duplicado) {
+          return {
+            commit: false,
+            status: 409,
+            body: {
+              error: `Ya existe un aprendiz registrado con el documento ${validation.data.documento}.`,
+            },
+          };
+        }
+      }
 
-    list[index] = replaced;
-    await writeDb(db);
-    return res.json(replaced);
+      const replaced = {
+        id: list[index].id,
+        ...validation.data,
+      };
+      list[index] = replaced;
+      return { commit: true, status: 200, body: replaced };
+    });
+
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     return next(err);
   }
@@ -184,17 +198,19 @@ router.put('/:recurso/:id', async (req, res, next) => {
 // DELETE /api/:recurso/:id - Eliminar un registro
 router.delete('/:recurso/:id', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const list = db[req.params.recurso];
-    const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
+    const outcome = await mutateDb((db) => {
+      const list = db[req.params.recurso];
+      const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
 
-    if (index === -1) {
-      return res.status(404).json({ error: 'Registro no encontrado.' });
-    }
+      if (index === -1) {
+        return { commit: false, status: 404, body: { error: 'Registro no encontrado.' } };
+      }
 
-    const [deleted] = list.splice(index, 1);
-    await writeDb(db);
-    return res.json(deleted);
+      const [deleted] = list.splice(index, 1);
+      return { commit: true, status: 200, body: deleted };
+    });
+
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     return next(err);
   }

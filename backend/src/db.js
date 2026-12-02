@@ -15,8 +15,8 @@ const DB_PATH = process.env.DB_PATH
   ? path.resolve(process.env.DB_PATH)
   : path.resolve(__dirname, '../../database/message.json');
 
-// Cola de escritura para evitar condiciones de carrera al modificar message.json
-let writeQueue = Promise.resolve();
+// Cola única (mutex) para serializar lecturas y ciclos lectura-modificación-escritura
+let dbQueue = Promise.resolve();
 
 function createEmptyDb() {
   return VALID_RESOURCES.reduce((acc, key) => {
@@ -25,7 +25,7 @@ function createEmptyDb() {
   }, {});
 }
 
-async function readDb() {
+async function readDbRaw() {
   try {
     const raw = await fs.readFile(DB_PATH, 'utf-8');
     const parsed = JSON.parse(raw);
@@ -39,19 +39,35 @@ async function readDb() {
   } catch (err) {
     if (err.code === 'ENOENT') {
       const initial = createEmptyDb();
-      await writeDb(initial);
+      await writeDbRaw(initial);
       return initial;
     }
     throw err;
   }
 }
 
-function writeDb(data) {
-  writeQueue = writeQueue.then(async () => {
-    await fs.mkdir(path.dirname(DB_PATH), { recursive: true });
-    await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2) + '\n', 'utf-8');
+async function writeDbRaw(data) {
+  await fs.mkdir(path.dirname(DB_PATH), { recursive: true });
+  await fs.writeFile(DB_PATH, JSON.stringify(data, null, 2) + '\n', 'utf-8');
+}
+
+function readDb() {
+  const op = dbQueue.then(() => readDbRaw());
+  dbQueue = op.catch(() => {});
+  return op;
+}
+
+function mutateDb(mutator) {
+  const op = dbQueue.then(async () => {
+    const db = await readDbRaw();
+    const result = await mutator(db);
+    if (result && result.commit) {
+      await writeDbRaw(db);
+    }
+    return result;
   });
-  return writeQueue;
+  dbQueue = op.catch(() => {});
+  return op;
 }
 
 function generateId() {
@@ -67,6 +83,6 @@ module.exports = {
   VALID_RESOURCES,
   isValidResource,
   readDb,
-  writeDb,
+  mutateDb,
   generateId,
 };
