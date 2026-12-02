@@ -45,11 +45,14 @@ const btnCerrarModal = document.getElementById('btn-cerrar-modal');
 const btnCancelarModal = document.getElementById('btn-cancelar-modal');
 const btnGuardarModal = document.getElementById('btn-guardar-modal');
 
-// Escapa caracteres especiales para evitar inyección HTML
+// Escapa caracteres especiales (incluidas comillas para atributos HTML) para evitar XSS
 function escaparHTML(valor = '') {
-  const div = document.createElement('div');
-  div.textContent = String(valor);
-  return div.innerHTML;
+  return String(valor)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 // Normaliza texto para búsquedas sin tildes ni distinción de mayúsculas

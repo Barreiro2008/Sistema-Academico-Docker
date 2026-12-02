@@ -1,20 +1,46 @@
 const express = require('express');
 const cors = require('cors');
-const { DB_PATH, VALID_RESOURCES, readDb } = require('./db');
+const { VALID_RESOURCES, readDb } = require('./db');
 const apiRoutes = require('./routes');
 
 const PORT = Number(process.env.PORT) || 3000;
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:8080,http://127.0.0.1:8080')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Permite peticiones sin cabecera Origin (ej. proxy Nginx interno, curl, healthcheck)
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origen no permitido por CORS'));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  })
+);
+
+app.use(express.json({ limit: '100kb' }));
 
 app.get('/health', async (_req, res) => {
   try {
     await readDb();
-    res.json({ status: 'ok', database: DB_PATH, resources: VALID_RESOURCES });
-  } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
+    res.json({ status: 'ok', resources: VALID_RESOURCES });
+  } catch (_err) {
+    res.status(500).json({ status: 'error', message: 'Base de datos no disponible.' });
   }
 });
 
@@ -25,11 +51,16 @@ app.use((_req, res) => {
 });
 
 app.use((err, _req, res, _next) => {
-  console.error('[Backend Error]', err);
-  res.status(500).json({ error: 'Error interno del servidor.' });
+  if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    return res.status(400).json({ error: 'JSON malformado en el cuerpo de la petición.' });
+  }
+  if (err.message === 'Origen no permitido por CORS') {
+    return res.status(403).json({ error: err.message });
+  }
+  console.error('[Backend Error]', err.message);
+  return res.status(500).json({ error: 'Error interno del servidor.' });
 });
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Backend API escuchando en http://0.0.0.0:${PORT}`);
-  console.log(`Base de datos JSON: ${DB_PATH}`);
 });

@@ -39,6 +39,14 @@
       "duracion": 24,
       "estado": true,
       "id": "uNDEscF6QYc"
+    },
+    {
+      "id": "dkrE7Ir_",
+      "nombre": "Prueba1",
+      "codigo": "001",
+      "nivel": "Técnico",
+      "duracion": 12,
+      "estado": true
     }
   ],
   "aprendices": [

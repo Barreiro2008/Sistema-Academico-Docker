@@ -1,5 +1,6 @@
 const express = require('express');
 const { isValidResource, readDb, writeDb, generateId } = require('./db');
+const { sanitizeAndValidate, getAllowedQueryFilters } = require('./validators');
 
 const router = express.Router();
 
@@ -19,8 +20,8 @@ router.get('/:recurso', async (req, res, next) => {
     const db = await readDb();
     let items = db[req.params.recurso];
 
-    // Filtrado opcional por query params (ej. ?estado=Activo)
-    const queryEntries = Object.entries(req.query);
+    // Filtrado opcional solo sobre campos permitidos del esquema
+    const queryEntries = getAllowedQueryFilters(req.params.recurso, req.query);
     if (queryEntries.length > 0) {
       items = items.filter((item) =>
         queryEntries.every(([key, value]) => String(item[key]) === String(value))
@@ -56,11 +57,15 @@ router.post('/:recurso', async (req, res, next) => {
       return res.status(400).json({ error: 'El cuerpo de la petición debe ser un objeto JSON.' });
     }
 
+    const validation = sanitizeAndValidate(req.params.recurso, req.body, { partial: false });
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error });
+    }
+
     const db = await readDb();
-    const { id: _ignoredId, ...payload } = req.body;
     const newItem = {
       id: generateId(),
-      ...payload,
+      ...validation.data,
     };
 
     db[req.params.recurso].push(newItem);
@@ -78,6 +83,11 @@ router.patch('/:recurso/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'El cuerpo de la petición debe ser un objeto JSON.' });
     }
 
+    const validation = sanitizeAndValidate(req.params.recurso, req.body, { partial: true });
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error });
+    }
+
     const db = await readDb();
     const list = db[req.params.recurso];
     const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
@@ -86,10 +96,9 @@ router.patch('/:recurso/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Registro no encontrado.' });
     }
 
-    const { id: _ignoredId, ...updates } = req.body;
     const updated = {
       ...list[index],
-      ...updates,
+      ...validation.data,
       id: list[index].id,
     };
 
@@ -108,6 +117,11 @@ router.put('/:recurso/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'El cuerpo de la petición debe ser un objeto JSON.' });
     }
 
+    const validation = sanitizeAndValidate(req.params.recurso, req.body, { partial: false });
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error });
+    }
+
     const db = await readDb();
     const list = db[req.params.recurso];
     const index = list.findIndex((entry) => String(entry.id) === String(req.params.id));
@@ -116,10 +130,9 @@ router.put('/:recurso/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Registro no encontrado.' });
     }
 
-    const { id: _ignoredId, ...payload } = req.body;
     const replaced = {
       id: list[index].id,
-      ...payload,
+      ...validation.data,
     };
 
     list[index] = replaced;
