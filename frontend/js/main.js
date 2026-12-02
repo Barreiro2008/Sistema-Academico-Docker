@@ -193,7 +193,7 @@ async function cargarTodosLosRecursos() {
     apiEstadoTexto.textContent = 'Conexión parcial';
     mostrarMensaje(`No se pudieron cargar: ${errores.join(', ')}.`, 'error');
   } else {
-    apiEstadoTexto.textContent = 'API conectada';
+    apiEstadoTexto.textContent = 'API conectada (200 OK)';
   }
 
   renderizarMenu();
@@ -253,6 +253,9 @@ function renderizarTabla() {
 
   tablaCuerpo.innerHTML = filtrados
     .map((fila) => {
+      const esNotaBaja =
+        recursoActivo === 'calificaciones' && Number(fila.nota) < 3.0;
+
       const celdas = config.columnas
         .map((col) => {
           const valor = fila[col.clave];
@@ -268,6 +271,13 @@ function renderizarTabla() {
             `;
           }
 
+          if (recursoActivo === 'calificaciones' && col.clave === 'nota') {
+            const notaNum = Number(valor);
+            const claseNota = notaNum < 3.0 ? 'low' : 'ok';
+            const etiquetaNota = notaNum < 3.0 ? `${escaparHTML(valor)} (Bajo)` : escaparHTML(valor);
+            return `<td><span class="grade-pill ${claseNota}">${etiquetaNota}</span></td>`;
+          }
+
           if (col.relacion) {
             const nombreLegible = obtenerNombreRelacion(col.relacion, valor);
             return `<td>${escaparHTML(nombreLegible)}</td>`;
@@ -277,11 +287,26 @@ function renderizarTabla() {
         })
         .join('');
 
+      const botonAlternarEstado =
+        recursoActivo === 'aprendices'
+          ? `
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-accion="alternar-estado"
+                data-id="${escaparHTML(fila.id)}"
+              >
+                ${esEstadoActivo(fila.estado) ? 'Inactivar' : 'Activar'}
+              </button>
+            `
+          : '';
+
       return `
-        <tr>
+        <tr class="${esNotaBaja ? 'row-low-grade' : ''}">
           ${celdas}
           <td>
             <div class="table-actions">
+              ${botonAlternarEstado}
               <button
                 type="button"
                 class="btn btn-secondary btn-sm"
@@ -484,6 +509,21 @@ function validarYConstruirPayload() {
     payload[campo.nombre] = valorCrudo;
   }
 
+  // Validar documento único en aprendices antes de enviar POST/PATCH
+  if (recursoActivo === 'aprendices' && payload.documento) {
+    const docNormalizado = String(payload.documento).trim();
+    const duplicado = (cacheRecursos.aprendices || []).some(
+      (item) =>
+        String(item.documento).trim() === docNormalizado &&
+        String(item.id) !== String(registroEditandoId ?? '')
+    );
+    if (duplicado) {
+      return {
+        error: `Ya existe un aprendiz registrado con el documento ${docNormalizado}.`,
+      };
+    }
+  }
+
   return { payload };
 }
 
@@ -503,11 +543,17 @@ formularioRecurso.addEventListener('submit', async (evento) => {
   try {
     if (registroEditandoId !== null) {
       await api.actualizar(recursoActivo, registroEditandoId, payload);
-      mostrarMensaje(`${RECURSOS[recursoActivo].singular} actualizado correctamente.`);
+      const { status, statusText } = api.ultimoEstado;
+      mostrarMensaje(
+        `${RECURSOS[recursoActivo].singular} actualizado correctamente (${status} ${statusText}).`
+      );
     } else {
-      // Al crear, nunca se envía el campo id (lo genera json-server)
+      // Al crear, nunca se envía el campo id (lo genera el backend)
       await api.crear(recursoActivo, payload);
-      mostrarMensaje(`${RECURSOS[recursoActivo].singular} creado correctamente.`);
+      const { status, statusText } = api.ultimoEstado;
+      mostrarMensaje(
+        `${RECURSOS[recursoActivo].singular} creado correctamente (${status} ${statusText}).`
+      );
     }
 
     cerrarModal();
@@ -571,6 +617,22 @@ tablaCuerpo.addEventListener('click', async (evento) => {
   const registro = buscarPorId(recursoActivo, id);
   if (!registro) return;
 
+  if (accion === 'alternar-estado') {
+    const nuevoEstado = esEstadoActivo(registro.estado) ? 'Inactivo' : 'Activo';
+    try {
+      await api.actualizar(recursoActivo, registro.id, { estado: nuevoEstado });
+      const { status, statusText } = api.ultimoEstado;
+      await cargarTodosLosRecursos();
+      renderizarTabla();
+      mostrarMensaje(
+        `Estado de ${registro.nombres} actualizado a ${nuevoEstado} (${status} ${statusText}).`
+      );
+    } catch (err) {
+      mostrarMensaje(err.message || 'No se pudo actualizar el estado.', 'error');
+    }
+    return;
+  }
+
   if (accion === 'editar') {
     await abrirModal(registro);
     return;
@@ -584,7 +646,10 @@ tablaCuerpo.addEventListener('click', async (evento) => {
 
     try {
       await api.eliminar(recursoActivo, registro.id);
-      mostrarMensaje(`${RECURSOS[recursoActivo].singular} eliminado correctamente.`);
+      const { status, statusText } = api.ultimoEstado;
+      mostrarMensaje(
+        `${RECURSOS[recursoActivo].singular} eliminado correctamente (${status} ${statusText}).`
+      );
       await cargarTodosLosRecursos();
       renderizarTabla();
     } catch (err) {
@@ -599,10 +664,28 @@ btnCerrarModal.addEventListener('click', cerrarModal);
 btnCancelarModal.addEventListener('click', cerrarModal);
 busquedaTabla.addEventListener('input', renderizarTabla);
 
+const btnTest404 = document.getElementById('btn-test-404');
+if (btnTest404) {
+  btnTest404.addEventListener('click', async () => {
+    try {
+      await api.obtenerPorId('aprendices', 'id-inexistente-404');
+    } catch (err) {
+      if (err.status === 404) {
+        mostrarMensaje(
+          'Prueba controlada 404 Not Found: el recurso solicitado no existe en el servidor. La aplicación continúa funcionando sin bloqueos.',
+          'error'
+        );
+      } else {
+        mostrarMensaje(err.message || 'Error al probar recurso inexistente.', 'error');
+      }
+    }
+  });
+}
+
 btnRecargar.addEventListener('click', async () => {
   await cargarTodosLosRecursos();
   renderizarTabla();
-  mostrarMensaje('Datos actualizados.');
+  mostrarMensaje('Datos actualizados (200 OK).');
 });
 
 // Cerrar modal al hacer clic fuera del cuadro o presionar Escape
