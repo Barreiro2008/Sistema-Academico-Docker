@@ -1,11 +1,13 @@
 /**
- * Capa de comunicación con la API REST (json-server).
- * Centraliza las peticiones GET, POST, PUT/PATCH y DELETE.
+ * Capa de comunicación con la API REST.
+ * Centraliza las peticiones GET, POST, PATCH, DELETE y expone el código HTTP devuelto.
  */
 const api = {
+  ultimoEstado: { status: null, statusText: '' },
+
   /**
    * Ejecuta una petición fetch y devuelve el JSON parseado.
-   * Lanza un error legible si la respuesta HTTP falla.
+   * Registra el código HTTP y lanza un error legible si la respuesta falla.
    */
   async request(endpoint, options = {}) {
     const url = `${API_BASE}/${endpoint}`;
@@ -18,19 +20,47 @@ const api = {
     };
 
     const respuesta = await fetch(url, config);
+    const statusText =
+      respuesta.statusText ||
+      (respuesta.status === 200
+        ? 'OK'
+        : respuesta.status === 201
+          ? 'Created'
+          : respuesta.status === 404
+            ? 'Not Found'
+            : '');
 
-    if (!respuesta.ok) {
-      throw new Error(`Error HTTP ${respuesta.status} al consultar ${endpoint}.`);
+    this.ultimoEstado = { status: respuesta.status, statusText };
+
+    const texto = await respuesta.text();
+    let cuerpo = null;
+    try {
+      cuerpo = texto ? JSON.parse(texto) : null;
+    } catch (_err) {
+      cuerpo = null;
     }
 
-    // Algunos DELETE devuelven cuerpo vacío
-    const texto = await respuesta.text();
-    return texto ? JSON.parse(texto) : null;
+    if (!respuesta.ok) {
+      const detalle = cuerpo && cuerpo.error ? ` ${cuerpo.error}` : '';
+      const error = new Error(
+        `HTTP ${respuesta.status} ${statusText} al consultar ${endpoint}.${detalle}`.trim()
+      );
+      error.status = respuesta.status;
+      error.statusText = statusText;
+      throw error;
+    }
+
+    return cuerpo;
   },
 
   /** Obtiene todos los registros de un recurso */
   obtenerTodos(recurso) {
     return this.request(recurso);
+  },
+
+  /** Obtiene un registro específico por su id */
+  obtenerPorId(recurso, id) {
+    return this.request(`${recurso}/${encodeURIComponent(String(id))}`);
   },
 
   /** Crea un nuevo registro (sin enviar el campo id) */

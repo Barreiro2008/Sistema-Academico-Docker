@@ -584,6 +584,39 @@ body {
   border-color: var(--border-strong);
 }
 
+/* Resaltado visual para calificaciones inferiores a 3.0 */
+.data-table tbody tr.row-low-grade {
+  background: #fff8f8;
+}
+
+.data-table tbody tr.row-low-grade:hover {
+  background: #fef2f2;
+}
+
+.grade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.grade-pill.low {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.grade-pill.ok {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
+}
+
 .empty-state {
   text-align: center;
   padding: 2.5rem 1rem;
