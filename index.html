@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema Académico — Gestión CRUD</title>
+  <!-- Fuente principal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Menú lateral / superior para cambiar entre los 6 recursos -->
+    <aside class="sidebar" aria-label="Menú de recursos">
+      <div class="brand">
+        <span class="brand-badge">Panel Académico</span>
+        <h1>Gestión Integral</h1>
+        <p>Administración conectada a json-server</p>
+      </div>
+
+      <nav id="menu-recursos" class="nav-menu" aria-label="Recursos disponibles">
+        <!-- Los botones del menú se generan dinámicamente desde js/main.js -->
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="api-estado-texto">API configurada</span>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <!-- Encabezado de la sección activa -->
+      <header class="page-header">
+        <div>
+          <span id="recurso-etiqueta" class="eyebrow">Recurso</span>
+          <h2 id="recurso-titulo">Programas</h2>
+          <p id="recurso-descripcion" class="subtitle">
+            Consulta, crea, edita y elimina registros.
+          </p>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" id="btn-nuevo" class="btn btn-primary">
+            + Nuevo registro
+          </button>
+        </div>
+      </header>
+
+      <!-- Barra de búsqueda rápida y contador -->
+      <section class="toolbar card" aria-label="Herramientas de tabla">
+        <div class="search-box">
+          <label for="busqueda-tabla" class="sr-only">Buscar en la tabla</label>
+          <input
+            type="search"
+            id="busqueda-tabla"
+            placeholder="Buscar en los registros visibles..."
+          />
+        </div>
+        <div class="toolbar-info">
+          <span id="contador-registros" class="counter-pill">0 registros</span>
+          <button type="button" id="btn-recargar" class="btn btn-ghost btn-sm">
+            Recargar
+          </button>
+        </div>
+      </section>
+
+      <!-- Mensajes de éxito o error -->
+      <div id="mensaje-alerta" class="alert" role="status" aria-live="polite" hidden></div>
+
+      <!-- Tabla de registros -->
+      <section class="card table-card" aria-label="Listado de registros">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead id="tabla-cabecera">
+              <!-- Columnas dinámicas -->
+            </thead>
+            <tbody id="tabla-cuerpo">
+              <!-- Filas dinámicas -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ventana modal compartida para Crear y Editar -->
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-titulo"
+    >
+      <div class="modal-header">
+        <div>
+          <span id="modal-subtitulo" class="modal-tag">Registro</span>
+          <h3 id="modal-titulo">Nuevo registro</h3>
+        </div>
+        <button
+          type="button"
+          id="btn-cerrar-modal"
+          class="btn-icon"
+          aria-label="Cerrar ventana"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form id="formulario-recurso" class="modal-form" novalidate>
+        <!-- Alerta de validación dentro del modal -->
+        <div id="modal-error" class="alert error" role="alert" hidden></div>
+
+        <!-- Campos generados dinámicamente según el recurso activo -->
+        <div id="campos-formulario" class="form-fields"></div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancelar-modal" class="btn btn-secondary">
+            Cancelar
+          </button>
+          <button type="submit" id="btn-guardar-modal" class="btn btn-primary">
+            Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Datalist auxiliar para sugerencias de nivel en programas -->
+  <datalist id="niveles-sugeridos">
+    <option value="Técnico"></option>
+    <option value="Tecnólogo"></option>
+    <option value="Especialización"></option>
+    <option value="Curso Corto"></option>
+  </datalist>
+
+  <!-- Scripts en orden: configuración, capa API y lógica principal -->
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

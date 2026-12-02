@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Directorio de Programas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <div class="header-copy">
+        <span class="header-eyebrow">Panel Académico</span>
+        <h1>Directorio de Programas</h1>
+        <p>Administra, consulta y actualiza la oferta de programas desde tu API local.</p>
+      </div>
+      <div class="header-pill" aria-hidden="true">
+        <span class="pulse-dot"></span>
+        <span>Conectado al servicio</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <!-- FILTROS Y LISTADO (IZQUIERDA) -->
+    <section class="content" aria-label="Listado de programas">
+      <!-- BARRA DE FILTROS -->
+      <div class="card filters-card">
+        <div class="filters-grid">
+          <div class="field">
+            <label for="filtro-busqueda">Buscar programa</label>
+            <input
+              type="search"
+              id="filtro-busqueda"
+              placeholder="Escribe nombre o código..."
+            />
+          </div>
+
+          <div class="field">
+            <label for="filtro-nivel">Nivel</label>
+            <select id="filtro-nivel">
+              <option value="">Todos los niveles</option>
+              <option value="Técnico">Técnico</option>
+              <option value="Tecnólogo">Tecnólogo</option>
+              <option value="Especialización">Especialización</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filtro-estado">Estado</label>
+            <select id="filtro-estado">
+              <option value="">Todos</option>
+              <option value="true">Activos</option>
+              <option value="false">Inactivos</option>
+            </select>
+          </div>
+
+          <button type="button" id="btn-limpiar-filtros" class="btn btn-ghost">
+            Restablecer
+          </button>
+        </div>
+
+        <div class="results-bar">
+          <span id="contador-resultados">Cargando programas...</span>
+        </div>
+      </div>
+
+      <!-- NOTIFICACIONES -->
+      <div id="alerta" class="alert" role="status" aria-live="polite" hidden></div>
+
+      <!-- LISTA DE PROGRAMAS -->
+      <div id="lista-programas" class="cards-grid"></div>
+    </section>
+
+    <!-- FORMULARIO (DERECHA) -->
+    <aside class="card form-card" aria-labelledby="titulo-formulario">
+      <div class="form-card-header">
+        <span class="form-tag">Registro</span>
+        <h2 id="titulo-formulario">Nuevo programa</h2>
+      </div>
+
+      <form id="programa-form" class="form" autocomplete="off">
+        <input type="hidden" id="programa-id" />
+
+        <div class="field">
+          <label for="nombre">Nombre del programa *</label>
+          <input
+            type="text"
+            id="nombre"
+            name="nombre"
+            placeholder="Ej. Análisis y Desarrollo de Software"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="codigo">Código *</label>
+          <input
+            type="text"
+            id="codigo"
+            name="codigo"
+            placeholder="Ej. ADSO"
+            required
+          />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="nivel">Nivel *</label>
+            <select id="nivel" name="nivel" required>
+              <option value="">Selecciona...</option>
+              <option value="Técnico">Técnico</option>
+              <option value="Tecnólogo">Tecnólogo</option>
+              <option value="Especialización">Especialización</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="duracion">Duración (meses) *</label>
+            <input
+              type="number"
+              id="duracion"
+              name="duracion"
+              min="1"
+              max="60"
+              placeholder="24"
+              required
+            />
+          </div>
+        </div>
+
+        <label class="checkbox">
+          <input type="checkbox" id="estado" name="estado" checked />
+          <span>Programa activo</span>
+        </label>
+
+        <div class="form-actions">
+          <button type="submit" id="btn-guardar" class="btn btn-primary">
+            Guardar programa
+          </button>
+          <button type="button" id="btn-cancelar" class="btn btn-secondary" hidden>
+            Cancelar edición
+          </button>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <script src="./js/app.js"></script>
+</body>
+</html>

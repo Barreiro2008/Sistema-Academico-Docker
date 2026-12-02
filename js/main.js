@@ -1,0 +1,574 @@
+/**
+ * Lógica principal de la interfaz CRUD:
+ * - Menú de navegación entre los 6 recursos
+ * - Carga de datos y resolución de relaciones por ID (comparación como texto)
+ * - Tabla dinámica con búsqueda, modal compartido (crear/editar) y eliminación con confirmación
+ * - Validaciones de campos vacíos, correo electrónico y nota entre 0 y 5
+ */
+
+// Estado global de la aplicación
+let recursoActivo = 'programas';
+let registroEditandoId = null;
+
+// Almacén en memoria de todos los recursos para resolver relaciones rápidamente
+const cacheRecursos = {
+  programas: [],
+  aprendices: [],
+  instructores: [],
+  cursos: [],
+  matriculas: [],
+  calificaciones: [],
+};
+
+// Referencias a elementos del DOM
+const menuRecursos = document.getElementById('menu-recursos');
+const apiEstadoTexto = document.getElementById('api-estado-texto');
+const recursoEtiqueta = document.getElementById('recurso-etiqueta');
+const recursoTitulo = document.getElementById('recurso-titulo');
+const recursoDescripcion = document.getElementById('recurso-descripcion');
+const btnNuevo = document.getElementById('btn-nuevo');
+const btnRecargar = document.getElementById('btn-recargar');
+const busquedaTabla = document.getElementById('busqueda-tabla');
+const contadorRegistros = document.getElementById('contador-registros');
+const mensajeAlerta = document.getElementById('mensaje-alerta');
+const tablaCabecera = document.getElementById('tabla-cabecera');
+const tablaCuerpo = document.getElementById('tabla-cuerpo');
+
+// Referencias al modal y formulario
+const modalOverlay = document.getElementById('modal-overlay');
+const modalSubtitulo = document.getElementById('modal-subtitulo');
+const modalTitulo = document.getElementById('modal-titulo');
+const modalError = document.getElementById('modal-error');
+const formularioRecurso = document.getElementById('formulario-recurso');
+const camposFormulario = document.getElementById('campos-formulario');
+const btnCerrarModal = document.getElementById('btn-cerrar-modal');
+const btnCancelarModal = document.getElementById('btn-cancelar-modal');
+const btnGuardarModal = document.getElementById('btn-guardar-modal');
+
+// Escapa caracteres especiales para evitar inyección HTML
+function escaparHTML(valor = '') {
+  const div = document.createElement('div');
+  div.textContent = String(valor);
+  return div.innerHTML;
+}
+
+// Normaliza texto para búsquedas sin tildes ni distinción de mayúsculas
+function normalizarTexto(texto = '') {
+  return String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+// Interpreta el campo estado aunque venga como booleano o texto
+function esEstadoActivo(valor) {
+  if (typeof valor === 'boolean') return valor;
+  const texto = String(valor).trim().toLowerCase();
+  return texto === 'true' || texto === 'activo' || texto === 'activa' || texto === '1';
+}
+
+// Muestra mensajes temporales de éxito o error en la pantalla principal
+let timerAlerta = null;
+function mostrarMensaje(texto, tipo = 'success') {
+  clearTimeout(timerAlerta);
+  mensajeAlerta.textContent = texto;
+  mensajeAlerta.className = `alert ${tipo}`;
+  mensajeAlerta.hidden = false;
+
+  timerAlerta = setTimeout(() => {
+    mensajeAlerta.hidden = true;
+  }, 4000);
+}
+
+// Muestra u oculta errores de validación dentro del modal
+function mostrarErrorModal(texto = '') {
+  if (!texto) {
+    modalError.hidden = true;
+    modalError.textContent = '';
+    return;
+  }
+  modalError.textContent = texto;
+  modalError.hidden = false;
+}
+
+// Busca un registro por ID comparando ambos valores como texto
+function buscarPorId(nombreRecurso, idBuscado) {
+  const lista = cacheRecursos[nombreRecurso] || [];
+  return lista.find((item) => String(item.id) === String(idBuscado)) || null;
+}
+
+// Obtiene el nombre legible de una relación a partir de su ID
+function obtenerNombreRelacion(nombreRecurso, idValor) {
+  if (idValor === undefined || idValor === null || idValor === '') {
+    return 'Sin asignar';
+  }
+
+  const registro = buscarPorId(nombreRecurso, idValor);
+  if (!registro) {
+    return `No encontrado (#${idValor})`;
+  }
+
+  if (nombreRecurso === 'instructores' || nombreRecurso === 'aprendices') {
+    return `${registro.nombres} ${registro.apellidos}`.trim();
+  }
+
+  if (nombreRecurso === 'cursos') {
+    return registro.nombre;
+  }
+
+  if (nombreRecurso === 'matriculas') {
+    const aprendiz = obtenerNombreRelacion('aprendices', registro.aprendizId);
+    const curso = obtenerNombreRelacion('cursos', registro.cursoId);
+    return `${aprendiz} — ${curso}`;
+  }
+
+  return String(registro.id);
+}
+
+// Construye los botones del menú lateral con los 6 recursos
+function renderizarMenu() {
+  menuRecursos.innerHTML = Object.entries(RECURSOS)
+    .map(([clave, config]) => {
+      const activo = clave === recursoActivo ? 'active' : '';
+      return `
+        <button type="button" class="nav-btn ${activo}" data-recurso="${clave}">
+          <span>${escaparHTML(config.titulo)}</span>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+// Carga los 6 recursos desde la API para mantener actualizadas tablas y listas desplegables
+async function cargarTodosLosRecursos() {
+  const nombres = Object.keys(RECURSOS);
+  const resultados = await Promise.allSettled(
+    nombres.map((nombre) => api.obtenerTodos(nombre))
+  );
+
+  const errores = [];
+
+  resultados.forEach((resultado, indice) => {
+    const nombre = nombres[indice];
+    if (resultado.status === 'fulfilled' && Array.isArray(resultado.value)) {
+      cacheRecursos[nombre] = resultado.value;
+    } else {
+      errores.push(nombre);
+    }
+  });
+
+  if (errores.length === nombres.length) {
+    apiEstadoTexto.textContent = 'Sin conexión con la API';
+    mostrarMensaje(
+      'No se pudo conectar con la API. Verifica que json-server esté ejecutándose en el puerto 3000.',
+      'error'
+    );
+  } else if (errores.length > 0) {
+    apiEstadoTexto.textContent = 'Conexión parcial';
+    mostrarMensaje(`No se pudieron cargar: ${errores.join(', ')}.`, 'error');
+  } else {
+    apiEstadoTexto.textContent = 'API conectada';
+  }
+}
+
+// Renderiza la cabecera y las filas de la tabla del recurso activo
+function renderizarTabla() {
+  const config = RECURSOS[recursoActivo];
+  const registros = cacheRecursos[recursoActivo] || [];
+  const filtro = normalizarTexto(busquedaTabla.value);
+
+  // Actualizar textos del encabezado
+  recursoEtiqueta.textContent = 'Recurso activo';
+  recursoTitulo.textContent = config.titulo;
+  recursoDescripcion.textContent = config.descripcion;
+  btnNuevo.textContent = `+ Nuevo ${config.singular.toLowerCase()}`;
+
+  // Cabecera de tabla
+  tablaCabecera.innerHTML = `
+    <tr>
+      ${config.columnas.map((col) => `<th>${escaparHTML(col.etiqueta)}</th>`).join('')}
+      <th>Acciones</th>
+    </tr>
+  `;
+
+  // Filtrar registros según búsqueda usando el texto visible (incluye relaciones resueltas)
+  const filtrados = registros.filter((fila) => {
+    if (!filtro) return true;
+
+    const textoFila = config.columnas
+      .map((col) => {
+        if (col.relacion) {
+          return obtenerNombreRelacion(col.relacion, fila[col.clave]);
+        }
+        if (col.tipo === 'estado') {
+          return esEstadoActivo(fila[col.clave]) ? 'activo' : 'inactivo';
+        }
+        return fila[col.clave] ?? '';
+      })
+      .join(' ');
+
+    return normalizarTexto(textoFila).includes(filtro);
+  });
+
+  contadorRegistros.textContent = `${filtrados.length} de ${registros.length} registros`;
+
+  if (filtrados.length === 0) {
+    tablaCuerpo.innerHTML = `
+      <tr>
+        <td colspan="${config.columnas.length + 1}" class="empty-cell">
+          No hay registros para mostrar en ${escaparHTML(config.titulo.toLowerCase())}.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tablaCuerpo.innerHTML = filtrados
+    .map((fila) => {
+      const celdas = config.columnas
+        .map((col) => {
+          const valor = fila[col.clave];
+
+          if (col.tipo === 'estado') {
+            const activo = esEstadoActivo(valor);
+            return `
+              <td>
+                <span class="badge ${activo ? 'badge-active' : 'badge-inactive'}">
+                  ${activo ? 'Activo' : 'Inactivo'}
+                </span>
+              </td>
+            `;
+          }
+
+          if (col.relacion) {
+            const nombreLegible = obtenerNombreRelacion(col.relacion, valor);
+            return `<td>${escaparHTML(nombreLegible)}</td>`;
+          }
+
+          return `<td>${escaparHTML(valor ?? '')}</td>`;
+        })
+        .join('');
+
+      return `
+        <tr>
+          ${celdas}
+          <td>
+            <div class="table-actions">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-accion="editar"
+                data-id="${escaparHTML(fila.id)}"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                data-accion="eliminar"
+                data-id="${escaparHTML(fila.id)}"
+              >
+                Eliminar
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+// Genera las opciones de una lista desplegable según la relación
+function generarOpcionesRelacion(nombreRecurso, valorActual = '') {
+  const lista = cacheRecursos[nombreRecurso] || [];
+  const opciones = lista
+    .map((item) => {
+      let etiqueta = '';
+
+      if (nombreRecurso === 'instructores' || nombreRecurso === 'aprendices') {
+        etiqueta = `${item.nombres} ${item.apellidos} (${item.documento})`;
+      } else if (nombreRecurso === 'cursos') {
+        etiqueta = item.nombre;
+      } else if (nombreRecurso === 'matriculas') {
+        const aprendiz = obtenerNombreRelacion('aprendices', item.aprendizId);
+        const curso = obtenerNombreRelacion('cursos', item.cursoId);
+        etiqueta = `#${item.id} · ${aprendiz} — ${curso}`;
+      }
+
+      // Comparación de IDs convertidos a texto
+      const seleccionado = String(item.id) === String(valorActual) ? 'selected' : '';
+      return `<option value="${escaparHTML(item.id)}" ${seleccionado}>${escaparHTML(etiqueta)}</option>`;
+    })
+    .join('');
+
+  return `<option value="">Selecciona una opción...</option>${opciones}`;
+}
+
+// Construye los campos del formulario dentro del modal según el recurso activo
+function construirCamposModal(registro = null) {
+  const config = RECURSOS[recursoActivo];
+
+  camposFormulario.innerHTML = config.campos
+    .map((campo) => {
+      const claseAncho = campo.fullWidth ? 'field full-width' : 'field';
+      const idInput = `campo-${campo.nombre}`;
+      const valorActual = registro ? registro[campo.nombre] : '';
+
+      if (campo.tipo === 'estado') {
+        const activo = registro ? esEstadoActivo(valorActual) : true;
+        return `
+          <div class="${claseAncho}">
+            <label for="${idInput}">${escaparHTML(campo.etiqueta)} *</label>
+            <select id="${idInput}" name="${campo.nombre}" required>
+              <option value="true" ${activo ? 'selected' : ''}>Activo</option>
+              <option value="false" ${!activo ? 'selected' : ''}>Inactivo</option>
+            </select>
+          </div>
+        `;
+      }
+
+      if (campo.tipo === 'select') {
+        return `
+          <div class="${claseAncho}">
+            <label for="${idInput}">${escaparHTML(campo.etiqueta)} *</label>
+            <select id="${idInput}" name="${campo.nombre}" required>
+              ${generarOpcionesRelacion(campo.relacion, valorActual)}
+            </select>
+          </div>
+        `;
+      }
+
+      if (campo.tipo === 'textarea') {
+        return `
+          <div class="${claseAncho}">
+            <label for="${idInput}">${escaparHTML(campo.etiqueta)} *</label>
+            <textarea
+              id="${idInput}"
+              name="${campo.nombre}"
+              placeholder="${escaparHTML(campo.placeholder || '')}"
+              required
+            >${escaparHTML(valorActual ?? '')}</textarea>
+          </div>
+        `;
+      }
+
+      const attrs = [
+        `type="${campo.tipo}"`,
+        `id="${idInput}"`,
+        `name="${campo.nombre}"`,
+        `value="${escaparHTML(valorActual ?? '')}"`,
+        campo.placeholder ? `placeholder="${escaparHTML(campo.placeholder)}"` : '',
+        campo.list ? `list="${campo.list}"` : '',
+        campo.min !== undefined ? `min="${campo.min}"` : '',
+        campo.max !== undefined ? `max="${campo.max}"` : '',
+        campo.step !== undefined ? `step="${campo.step}"` : '',
+        'required',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      return `
+        <div class="${claseAncho}">
+          <label for="${idInput}">${escaparHTML(campo.etiqueta)} *</label>
+          <input ${attrs} />
+        </div>
+      `;
+    })
+    .join('');
+}
+
+// Abre el modal para crear (registro = null) o editar (registro = objeto)
+async function abrirModal(registro = null) {
+  // Asegurar que las relaciones estén actualizadas antes de llenar los selects
+  await cargarTodosLosRecursos();
+
+  const config = RECURSOS[recursoActivo];
+  registroEditandoId = registro ? registro.id : null;
+
+  modalSubtitulo.textContent = config.singular;
+  modalTitulo.textContent = registro
+    ? `Editar ${config.singular.toLowerCase()}`
+    : `Nuevo ${config.singular.toLowerCase()}`;
+  btnGuardarModal.textContent = registro ? 'Actualizar' : 'Guardar';
+
+  mostrarErrorModal('');
+  construirCamposModal(registro);
+  modalOverlay.hidden = false;
+
+  // Enfocar el primer campo del formulario
+  const primerCampo = camposFormulario.querySelector('input, select, textarea');
+  if (primerCampo) primerCampo.focus();
+}
+
+// Cierra la ventana modal y limpia su estado
+function cerrarModal() {
+  modalOverlay.hidden = true;
+  registroEditandoId = null;
+  mostrarErrorModal('');
+  formularioRecurso.reset();
+}
+
+// Valida y construye el objeto a enviar a la API (sin incluir id al crear)
+function validarYConstruirPayload() {
+  const config = RECURSOS[recursoActivo];
+  const payload = {};
+  const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  for (const campo of config.campos) {
+    const elemento = document.getElementById(`campo-${campo.nombre}`);
+    const valorCrudo = elemento ? elemento.value.trim() : '';
+
+    // Validar que no esté vacío
+    if (!valorCrudo) {
+      return { error: `El campo "${campo.etiqueta}" es obligatorio.` };
+    }
+
+    // Validar formato de correo electrónico
+    if (campo.tipo === 'email' && !regexCorreo.test(valorCrudo)) {
+      return { error: `Ingresa un correo electrónico válido en "${campo.etiqueta}".` };
+    }
+
+    // Convertir y validar campos numéricos
+    if (campo.tipo === 'number') {
+      const numero = Number(valorCrudo);
+      if (Number.isNaN(numero)) {
+        return { error: `El campo "${campo.etiqueta}" debe ser un número válido.` };
+      }
+
+      if (campo.nombre === 'nota' && (numero < 0 || numero > 5)) {
+        return { error: 'La nota debe estar entre 0 y 5.' };
+      }
+
+      if ((campo.nombre === 'duracion' || campo.nombre === 'horas') && numero <= 0) {
+        return { error: `El campo "${campo.etiqueta}" debe ser mayor a 0.` };
+      }
+
+      payload[campo.nombre] = numero;
+      continue;
+    }
+
+    // Convertir estado a booleano
+    if (campo.tipo === 'estado') {
+      payload[campo.nombre] = valorCrudo === 'true';
+      continue;
+    }
+
+    payload[campo.nombre] = valorCrudo;
+  }
+
+  return { payload };
+}
+
+// Maneja el envío del formulario modal (Crear o Editar)
+formularioRecurso.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  mostrarErrorModal('');
+
+  const { payload, error } = validarYConstruirPayload();
+  if (error) {
+    mostrarErrorModal(error);
+    return;
+  }
+
+  btnGuardarModal.disabled = true;
+
+  try {
+    if (registroEditandoId !== null) {
+      await api.actualizar(recursoActivo, registroEditandoId, payload);
+      mostrarMensaje(`${RECURSOS[recursoActivo].singular} actualizado correctamente.`);
+    } else {
+      // Al crear, nunca se envía el campo id (lo genera json-server)
+      await api.crear(recursoActivo, payload);
+      mostrarMensaje(`${RECURSOS[recursoActivo].singular} creado correctamente.`);
+    }
+
+    cerrarModal();
+    await cargarTodosLosRecursos();
+    renderizarTabla();
+  } catch (err) {
+    mostrarErrorModal(err.message || 'Ocurrió un error al guardar el registro.');
+  } finally {
+    btnGuardarModal.disabled = false;
+  }
+});
+
+// Cambia de recurso al hacer clic en el menú
+menuRecursos.addEventListener('click', async (evento) => {
+  const boton = evento.target.closest('button[data-recurso]');
+  if (!boton) return;
+
+  const nuevoRecurso = boton.dataset.recurso;
+  if (nuevoRecurso === recursoActivo) return;
+
+  recursoActivo = nuevoRecurso;
+  busquedaTabla.value = '';
+  renderizarMenu();
+  await cargarTodosLosRecursos();
+  renderizarTabla();
+});
+
+// Acciones de Editar y Eliminar en la tabla
+tablaCuerpo.addEventListener('click', async (evento) => {
+  const boton = evento.target.closest('button[data-accion]');
+  if (!boton) return;
+
+  const { accion, id } = boton.dataset;
+  const registro = buscarPorId(recursoActivo, id);
+  if (!registro) return;
+
+  if (accion === 'editar') {
+    await abrirModal(registro);
+    return;
+  }
+
+  if (accion === 'eliminar') {
+    const confirmado = confirm(
+      `¿Seguro que deseas eliminar este registro de ${RECURSOS[recursoActivo].titulo.toLowerCase()}?`
+    );
+    if (!confirmado) return;
+
+    try {
+      await api.eliminar(recursoActivo, registro.id);
+      mostrarMensaje(`${RECURSOS[recursoActivo].singular} eliminado correctamente.`);
+      await cargarTodosLosRecursos();
+      renderizarTabla();
+    } catch (err) {
+      mostrarMensaje(err.message || 'No se pudo eliminar el registro.', 'error');
+    }
+  }
+});
+
+// Eventos generales de UI
+btnNuevo.addEventListener('click', () => abrirModal(null));
+btnCerrarModal.addEventListener('click', cerrarModal);
+btnCancelarModal.addEventListener('click', cerrarModal);
+busquedaTabla.addEventListener('input', renderizarTabla);
+
+btnRecargar.addEventListener('click', async () => {
+  await cargarTodosLosRecursos();
+  renderizarTabla();
+  mostrarMensaje('Datos actualizados.');
+});
+
+// Cerrar modal al hacer clic fuera del cuadro o presionar Escape
+modalOverlay.addEventListener('click', (evento) => {
+  if (evento.target === modalOverlay) {
+    cerrarModal();
+  }
+});
+
+document.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Escape' && !modalOverlay.hidden) {
+    cerrarModal();
+  }
+});
+
+// Inicialización de la aplicación
+async function iniciarAplicacion() {
+  renderizarMenu();
+  await cargarTodosLosRecursos();
+  renderizarTabla();
+}
+
+iniciarAplicacion();
